@@ -208,7 +208,7 @@ dialog::backdrop{background:rgba(13,13,13,.55)}
 #printArea{display:none}
 .pr{color:#000;font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.3;break-after:page;page-break-after:always}
 .pr:last-child{break-after:auto;page-break-after:auto}
-.pr .cab{display:flex;gap:7mm;align-items:stretch;margin-bottom:2.5mm}
+.pr .cab{display:flex;gap:7mm;align-items:stretch;margin-bottom:2mm}
 .pr .veh{border:3pt solid #000;padding:.8mm 6mm;text-align:center;flex:none;min-width:52mm}
 .pr .veh small{display:block;font-size:10pt;font-weight:800;letter-spacing:.8pt;text-transform:uppercase}
 .pr .veh b{display:block;font-size:27pt;line-height:1.05;font-weight:900}
@@ -218,12 +218,12 @@ dialog::backdrop{background:rgba(13,13,13,.55)}
 .pr .meta{display:grid;grid-template-columns:1fr 1fr;gap:.8mm 7mm;font-size:11pt}
 .pr .meta b{font-weight:800}
 .pr table.lt{width:100%;border-collapse:collapse;table-layout:fixed}
-.pr .lt th,.pr .lt td{border:1.2pt solid #000;padding:1.1mm 2mm;background:#fff;color:#000;text-align:left;vertical-align:middle;word-break:break-word}
+.pr .lt th,.pr .lt td{border:1.2pt solid #000;padding:.8mm 2mm;background:#fff;color:#000;text-align:left;vertical-align:middle;word-break:break-word}
 .pr .lt thead{display:table-header-group}
 .pr .lt tr{break-inside:avoid;page-break-inside:avoid}
 .pr .lt .idr th{border:0;border-bottom:2.5pt solid #000;padding:0 0 1.5mm;font-size:11.5pt;font-weight:900;text-transform:uppercase;letter-spacing:.2pt}
 .pr .lt .ch th{font-size:10pt;font-weight:900;text-transform:uppercase;border-bottom:2.5pt solid #000;word-break:normal;overflow-wrap:normal;hyphens:none;padding-left:1.4mm;padding-right:1.4mm}
-.pr .lt td{height:9.5mm;font-size:12pt}
+.pr .lt td{height:9mm;font-size:12pt}
 .pr .lt .n{text-align:right}
 .pr .lt .ct{text-align:center}
 .pr .lt .nm{text-align:center;font-weight:800}
@@ -235,8 +235,10 @@ dialog::backdrop{background:rgba(13,13,13,.55)}
 .pr .lt .box{display:inline-block;width:6.5mm;height:6.5mm;border:2pt solid #000;vertical-align:middle}
 .pr .lt .tot td{border-top:3pt solid #000;font-weight:900;font-size:12.5pt;height:8.5mm}
 .pr .lt .tot .cj{font-size:17pt}
-.pr .notas{margin:2mm 0 0;font-size:10pt}
-.pr .firmas{display:flex;gap:16mm;margin-top:5mm;break-inside:avoid;page-break-inside:avoid}
+.pr .notas{margin:1mm 0 0;font-size:10pt}
+.pr .fw{break-inside:avoid;page-break-inside:avoid;margin-top:2mm}
+.pr .fid{font-size:10pt;font-weight:800;text-transform:uppercase}
+.pr .firmas{display:flex;gap:16mm;margin-top:13mm}
 .pr .firmas div{flex:1;border-top:1.5pt solid #000;padding-top:1mm;font-size:11pt;font-weight:800;text-transform:uppercase}
 @media print{
   @page{size:letter landscape;margin:7mm 10mm}
@@ -327,6 +329,7 @@ dialog::backdrop{background:rgba(13,13,13,.55)}
           <label>Para calcular cuánto se vende al día, usar los últimos<br><input type="number" data-p="win" min="7"> días<small>Más días = promedio más estable.</small></label>
           <label>Avisar «por agotarse» cuando le queden menos de<br><input type="number" data-p="min" min="0"> días de venta<small>En la bodega general.</small></label>
           <label>Al reponer, traer lo suficiente para<br><input type="number" data-p="tar" min="1"> días de venta<small>Cuánto se sugiere traer.</small></label>
+          <label>Si en la externa quedarían<br><input type="number" data-p="resto" min="0"> cajas o menos, sugerir traer todo<small>Aprovecha el viaje cuando queda poco. Escriba 0 para desactivarlo.</small></label>
           <label>Decir que «no rota» si lleva<br><input type="number" data-p="nomov" min="1"> días sin venderse<small>Se sugiere llevarlo a la externa.</small></label>
           <label>Decir que hay «exceso» si hay más de<br><input type="number" data-p="max" min="1"> días de venta guardados<small>Lo que sobra se sugiere llevar a la externa.</small></label>
         </div>
@@ -445,7 +448,13 @@ const DESC_EXCL=/^(DUO\s+|MALETA\s+)?COPAS?\b/i;
 const INV_V=2;   // versión del formato guardado del inventario (2 = convierte cajas a unidades y guarda la unidad de empaque)
 const invViejo=()=>!!(S.inv&&S.inv.v!==INV_V);
 const avisoInvViejo=()=>invViejo()?`<div class="msg" style="margin:0 0 14px;background:var(--bad-bg);color:#8c1a14;align-items:center;flex-wrap:wrap">${ico('alert')}<span style="flex:1;min-width:220px"><b>Las existencias guardadas son de una versión anterior de la aplicación</b> y pueden estar mal convertidas (cajas contadas como unidades). Vuelva a cargar el reporte de inventario para corregirlo.</span><button class="btn sm" data-v="datos">Cargar existencias</button></div>`:'';
-const CFG0={win:90,min:7,tar:30,nomov:60,max:120,veh:1,cap:2000,fill:95,vinfo:[],cajasU:{}};   // vehículos: capacidad en kg (2 TN por defecto)
+const CFG0={win:90,min:7,tar:30,nomov:60,max:120,resto:5,veh:1,cap:2000,fill:95,vinfo:[],cajasU:{}};
+/* Al traer: lo necesario en cajas completas; pero si en la externa quedarían pocas cajas (≤ resto), se sugiere traer todo para aprovechar el viaje. */
+function sugTraer(it,resto){
+  const cj=it.caja>=1?it.caja:1,disp=Math.floor(it.l/cj),base=Math.min(disp,Math.ceil(it.need/cj)),sobran=disp-base;
+  if(resto>0&&base>0&&sobran>0&&sobran<=resto)return {q:disp*cj,todo:true};
+  return {q:base*cj,todo:false};
+}   // vehículos: capacidad en kg (2 TN por defecto)
 
 /* ---------- Iconos ---------- */
 const IC={
@@ -685,7 +694,7 @@ function pintarDatos(){
   pintarSteps();
 }
 document.querySelectorAll('[data-p]').forEach(i=>i.onchange=()=>{S.cfg[i.dataset.p]=+i.value;guardar('cfg',S.cfg);dirty=true;pintarSteps()});
-$('btnReset').onclick=()=>{for(const k of ['win','min','tar','nomov','max'])S.cfg[k]=CFG0[k];guardar('cfg',S.cfg);dirty=true;pintarDatos();aviso('Ajustes restablecidos.')};
+$('btnReset').onclick=()=>{for(const k of ['win','min','tar','nomov','max','resto'])S.cfg[k]=CFG0[k];guardar('cfg',S.cfg);dirty=true;pintarDatos();aviso('Ajustes restablecidos.')};
 $('btnBorrar').onclick=async()=>{
   if(!confirm(Cloud.on?'¿Borrar existencias, movimientos, ofertas y el viaje en este equipo Y en la nube? Afecta a todos los usuarios y no se puede deshacer.':'¿Borrar existencias, movimientos, ofertas y el viaje guardados en este equipo?'))return;
   await DB.clear();S.inv=S.mov=S.ofv=null;S.plan=[];S.pesos={};S.cfg={...CFG0};res=null;dirty=true;
@@ -750,8 +759,8 @@ function analizar(){
       const est=it.p<=0?'Agotado':'Por agotarse';
       estados.push(est);
       if(!oferta&&it.l>0){   // se trasladan cajas completas: lo necesario, sin pasar de las cajas completas que hay en 07X1E
-        const mv=Math.min(Math.floor(it.l/cj),Math.ceil(it.need/cj))*cj;
-        if(mv>0)traer.push({...base,est,sug:mv,falt:Math.max(it.need-mv,0)});
+        const s=sugTraer(it,+c.resto||0);
+        if(s.q>0)traer.push({...base,est,sug:s.q,todo:s.todo,falt:Math.max(it.need-s.q,0)});
       }
     }
     if(it.p>0){
@@ -814,8 +823,7 @@ function bump(k,dir,delta){
   setQty(k,Math.max(0,q),dir);
 }
 function sugDe(it,dir){
-  const cj=it.caja>=1?it.caja:1;
-  if(dir==='traer')return Math.min(Math.floor(it.l/cj),Math.ceil(it.need/cj))*cj;
+  if(dir==='traer')return sugTraer(it,+S.cfg.resto||0).q;
   const r=res.llevar.find(x=>x.k===it.k);return r?Math.min(it.p,r.sug):0;
 }
 function toggleViaje(kind,k){
@@ -923,7 +931,7 @@ function completar(){
   for(const it of cand){
     if(W>=obj)break;
     const g=pesoG(it.k),cj=it.caja;
-    let q=Math.min(Math.floor(it.l/cj),Math.ceil(it.need/cj))*cj;
+    let q=sugTraer(it,+S.cfg.resto||0).q;
     if(W+q*g/1000>obj)q=Math.floor((obj-W)*1000/(g*cj))*cj;   // última línea: solo las cajas completas que caben
     if(q<=0)continue;
     S.plan.push(filaPlan(it,'traer',q,'comp'));W+=q*g/1000;n++;
@@ -982,8 +990,9 @@ function razon(r,kind){
   const cj=r.caja>=1?r.caja:0;
   const dd=r.dia>0?`Se vende ≈ ${vdia(r)} al día. `:'';
   if(kind==='traer'){
-    if(r.p<=0)return `No hay unidades en la bodega general. ${dd}En la externa hay ${cjund(r.l,cj)}.`;
-    return `En la general alcanza para ${Math.max(0,Math.floor(r.cob))} día(s). ${dd}En la externa hay ${cjund(r.l,cj)}.`;
+    const tod=r.todo?' Se sugiere traer todo: quedarían pocas cajas en la externa y conviene aprovechar el viaje.':'';
+    if(r.p<=0)return `No hay unidades en la bodega general. ${dd}En la externa hay ${cjund(r.l,cj)}.${tod}`;
+    return `En la general alcanza para ${Math.max(0,Math.floor(r.cob))} día(s). ${dd}En la externa hay ${cjund(r.l,cj)}.${tod}`;
   }
   if(kind==='llevar'){
     if(r.motivo==='Exceso')return `Hay ≈ ${fn(r.cob)} días de venta guardados. ${dd}Sobran ≈ ${cjund(r.sug,cj)} que pueden ir a la externa.`;
@@ -1042,7 +1051,7 @@ function itemQue(r,kind){
   const lab=r.est||r.motivo||'';
   const stat=kind==='traer'?stockQ(r.p,cj,'En la general')+stockQ(r.l,cj,'En la externa')
     :stockQ(r.p,cj,'En la general')+`<div><span>Se vende al día</span><b>${vdia(r)}</b></div>`;
-  const accion=mov?`${r.sug>0?`<div class="sg">Sugerido: <b>${fcj(r.sug,cj)}</b><small>${cj?fn(r.sug)+' und':''}${w!=null?(cj?' · ':'')+'≈ '+fk(w)+' kg':''}</small></div>`:''}
+  const accion=mov?`${r.sug>0?`<div class="sg">Sugerido: <b>${fcj(r.sug,cj)}</b><small>${cj?fn(r.sug)+' und':''}${w!=null?(cj?' · ':'')+'≈ '+fk(w)+' kg':''}</small>${r.todo?'<small><b>Todo lo que hay en la externa</b></small>':''}</div>`:''}
      ${cj?'':`<span class="chip warn">${ico('alert')} Falta la unidad de empaque</span>`}
      <button class="btn sm ${pe?'ok':''}" data-add="1" data-k="${esc(r.k)}">${pe?ico('check')+' En el viaje · '+fcj(pe.qty,cj):(cj?ico('plus')+' Agregar al viaje':'Indicar unidades por caja y agregar')}</button>`:'<span class="chip mut">Solo informativo</span>';
   return `<div class="pi ${pe?'sel':''}"><div class="pn"><b>${esc(r.desc)}</b><small>Ref ${esc(r.ref)} · ${r.barras?esc(r.barras):'sin código de barras'}${r.marca?' · '+esc(r.marca):''} · ${esc(r.grupo)}</small></div>
@@ -1105,7 +1114,7 @@ function pintarCat(){
     const vende=`<div class="cs"><b>${vdia(it)}</b>se vende al día${it.cob!=null&&dir==='llevar'?`<br>${fn(it.cob)} días de venta guardados`:''}</div>`;
     return `<div class="ci ${e?'sel':''}"><div><b>${esc(it.desc)}</b><small style="display:block;color:var(--mut);font-size:12.5px">Ref ${esc(it.ref)} · ${it.barras?esc(it.barras):'sin código de barras'}${it.marca?' · '+esc(it.marca):''}</small>${sit}</div>
       <div>${origen}${vende}</div>
-      <div class="cq">${sug>0?`<div class="cs"><b>${fcj(sug,cj)}</b>sugerido</div>${cj?`<button class="btn link" data-cats="${esc(it.k)}" data-d="${dir}">Usar sugerido</button>`:''}`:'<div class="cs">Sin sugerencia</div>'}</div>
+      <div class="cq">${sug>0?`<div class="cs"><b>${fcj(sug,cj)}</b>sugerido${dir==='traer'&&sugTraer(it,+S.cfg.resto||0).todo?'<br><b>todo lo que hay</b>':''}</div>${cj?`<button class="btn link" data-cats="${esc(it.k)}" data-d="${dir}">Usar sugerido</button>`:''}`:'<div class="cs">Sin sugerencia</div>'}</div>
       <div>${cj?`${qc(it.k,dir,e?e.qty:0,max,cj)}<small style="display:block;color:var(--mut);font-size:12px;margin-top:4px">${e?cjund(e.qty,cj)+(w!=null?' · '+fk(w)+' kg':' · sin peso'):'1 caja = '+cj+' und'} · <button class="btn link" style="padding:0;font-size:12px" data-caja="${esc(it.k)}">corregir</button></small>`
         :`<span class="chip warn">${ico('alert')} Falta la unidad de empaque</span><div style="margin-top:6px"><button class="btn sm" data-caja="${esc(it.k)}">Indicar unidades por caja</button></div>`}</div></div>`}).join('')
     :`<div class="empty"><h2>Ningún producto coincide</h2><p>Pruebe con otro nombre o quite el filtro.</p></div>`;
@@ -1215,7 +1224,7 @@ function imprimir(){
           </tbody>
         </table>
         <div class="notas">Estado de la carga: <b>${esc(estado)}</b>.${sin?` ${sin} línea(s) sin peso registrado no se incluyen en el peso.`:''}${sinCj?` ${sinCj} línea(s) sin tamaño de caja: su cantidad va en unidades (Cajas en «—»).`:''}</div>
-        <div class="firmas"><div>Alistó</div><div>Conductor</div><div>Recibió</div></div>
+        <div class="fw"><div class="fid">Firmas · ${esc(etq)}${vi?' · '+esc(vi):''}</div><div class="firmas"><div>Alistó</div><div>Conductor</div><div>Recibió</div></div></div>
       </section>`};
     for(const v of V){
       if(!v.items.length)continue;
